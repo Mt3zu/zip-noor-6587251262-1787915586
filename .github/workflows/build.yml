@@ -1,0 +1,50 @@
+name: Build ZIP Web App APK
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build APK
+        shell: bash
+        run: |
+          set -e
+          npm install -g cordova
+          cordova create noor_app com.noor.app "noor"
+          cd noor_app
+          cordova platform add android
+          mkdir -p res
+          if [ -f ../.github/workflows/icon.png ]; then cp ../.github/workflows/icon.png res/icon.png; fi
+          cat > config.xml <<'EOF'
+          <widget id="com.noor.app" version="1.0.0" xmlns="http://www.w3.org/ns/widgets">
+              <name>noor</name>
+              <description>ZIP Web App</description>
+              <author>Noor AI Team</author>
+              <content src="index.html" />
+              <access origin="*" />
+              <allow-navigation href="*" />
+              <allow-intent href="http://*/*" />
+              <allow-intent href="https://*/*" />
+              <preference name="Orientation" value="portrait" />
+              <preference name="loadUrlTimeoutValue" value="300000" />
+              <platform name="android"><icon src="res/icon.png" /></platform>
+          </widget>
+          EOF
+          rm -rf www/*
+          cp -a ../project/. www/
+          test -f www/index.html
+          cordova build android --debug
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: noor-App
+          path: noor_app/platforms/android/app/build/outputs/apk/debug/*.apk
